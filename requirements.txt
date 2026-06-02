@@ -1,0 +1,8 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.6
+sse-starlette>=2.0
+requests>=2.31
+python-multipart>=0.0.9
+watchdog>=4.0
+watchfiles>=0.21   # optional: enables hot-reload of helm_core/*.py and web assets

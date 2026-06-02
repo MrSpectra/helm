@@ -1,0 +1,36 @@
+# ── Secrets ────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Databases ──────────────────────────────────────────
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ── Python ─────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# ── Node / web ─────────────────────────────────────────
+node_modules/
+dist/
+build/
+
+# ── Runtime / data ─────────────────────────────────────
+inbox/
+backups/
+*.log
+
+# ── OS ─────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
