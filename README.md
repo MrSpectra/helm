@@ -1,128 +1,129 @@
-# Helm - личная full-stack система управления (демо, обезличено)
+# Helm - a personal full-stack control center (demo build, anonymized)
 
-> **Demo / portfolio build.** Это публичная, обезличенная копия рабочей системы.
-> Все секреты вырезаны, реальные клиенты/финансы/крипто-балансы заменены на
-> вымышленные демо-данные. Личные модули (персональные боты, ассистенты)
-> исключены целиком. Оригинал - приватный.
+> **Demo / portfolio build.** This is a public, anonymized copy of a working system.
+> All secrets are stripped, real clients / finances / crypto balances are replaced
+> with fictional demo data, and personal modules (private bots, assistants) are
+> excluded entirely. The original is private.
 
-Helm - это локальный «центр управления» одного разработчика: оркестратор
-проектов и задач, мини-CRM для клиентов, трекинг дедлайнов и крипто-портфеля,
-плюс интеграция с Claude Code CLI для автономного прогона задач по проектам.
-Всё работает локально на одном порту (`:7777`), данные - в одном SQLite-файле.
-
----
-
-## Проблема, которую решает
-
-У фрилансера/инди-разработчика контекст размазан по десяткам мест: задачи в
-голове, клиенты в заметках, дедлайны в календаре, прогон AI-агентов в терминале.
-Helm сводит это в один экран:
-
-- **Проекты и задачи** - очередь, статусы, приоритеты, авто-прогон через Claude CLI,
-  параллельные воркеры, лог активности, авто-саммари сессий.
-- **CRM** - клиенты, статусы сделок (канбан), платежи, рефералки, помесячная сводка.
-- **Дедлайны** - привязка к проектам/клиентам, цветовая срочность.
-- **Крипто-портфель** - лоты, депозиты, P&L (реализованный/нереализованный),
-  мульти-валютный учёт (RUB/CZK), агрегатор цен (CoinGecko → Binance → CryptoCompare),
-  сигналы «позиция в диапазоне» (buy/hold/sell). В демо портфель пустой.
-- **Live-дашборд** - SSE-стрим событий, активные задачи, токены/стоимость Claude.
+Helm is a single-developer "mission control": a project & task orchestrator, a mini-CRM
+for clients, deadline and crypto-portfolio tracking, plus integration with the Claude
+Code CLI for autonomous task runs across projects. Everything runs locally on one port
+(`:7777`), with all data in a single SQLite file.
 
 ---
 
-## Стек
+## The problem it solves
 
-| Слой        | Технологии |
+A freelancer / indie developer has context scattered across a dozen places: tasks in
+their head, clients in notes, deadlines in a calendar, AI-agent runs in a terminal.
+Helm pulls it all onto one screen:
+
+- **Projects & tasks** - queue, statuses, priorities, autonomous runs via the Claude CLI,
+  parallel workers, activity log, automatic session summaries.
+- **CRM** - clients, deal stages (kanban), payments, referrals, monthly rollups.
+- **Deadlines** - linked to projects/clients, color-coded urgency.
+- **Crypto portfolio** - lots, deposits, realized/unrealized P&L, multi-currency
+  accounting (RUB/CZK), a price aggregator (CoinGecko → Binance → CryptoCompare),
+  and "position in range" signals (buy/hold/sell). Empty in the demo.
+- **Live dashboard** - SSE event stream, active tasks, Claude token/cost usage.
+
+---
+
+## Tech stack
+
+| Layer       | Technologies |
 |-------------|-----------|
 | Backend     | **Python · FastAPI · uvicorn · Pydantic v2** |
-| Хранилище   | **SQLite** (версионируемые миграции, WAL) |
-| Frontend    | **React 18** (babel-in-browser, без бандлера) + **Tailwind** |
+| Storage     | **SQLite** (versioned migrations, WAL) |
+| Frontend    | **React 18** (in-browser Babel, no bundler) + **Tailwind** |
 | Realtime    | **Server-Sent Events** (in-process pub/sub) |
-| Интеграции  | Claude Code CLI, GitHub CLI, Telegram (опционально), Anthropic Batch API |
+| Integrations| Claude Code CLI, GitHub CLI, Telegram (optional), Anthropic Batch API |
 
-> Фронтенд намеренно без сборки: каждый `.jsx` грузится отдельным
-> `<script type="text/babel">`, что упрощает локальный запуск и отладку.
+> The frontend is deliberately build-free: each `.jsx` is loaded as its own
+> `<script type="text/babel">`, which keeps local setup and debugging simple.
 
 ---
 
-## Архитектура
+## Architecture
 
 ```
 helm_core/                 FastAPI backend
-├── app.py                  app factory + lifespan + middleware + статика
-├── __main__.py             python -m helm_core  →  uvicorn на :7777
-├── config.py               пути и startup-only знания (всё остальное в БД)
-├── db.py                   SQLite-схема + версионируемые миграции + db() контекст
-├── models.py               Pydantic request/response модели
-├── settings_store.py       типизированные runtime-настройки (single source of truth)
+├── app.py                  app factory + lifespan + middleware + static
+├── __main__.py             python -m helm_core  →  uvicorn on :7777
+├── config.py               paths and startup-only knowledge (everything else in the DB)
+├── db.py                   SQLite schema + versioned migrations + db() context
+├── models.py               Pydantic request/response models
+├── settings_store.py       typed runtime settings (single source of truth)
 ├── events.py               EventBus (SSE fan-out) + durable event log
-├── routes/                 43 модуля, ~200 эндпоинтов (resilient-загрузчик)
+├── routes/                 43 modules, ~200 endpoints (resilient loader)
 │   ├── projects, tasks, task_actions, project_actions, sessions, directives
-│   ├── clients, deadlines            ← CRM + сроки
-│   ├── crypto, crypto_coins, crypto_prices   ← портфель + цены + сигналы
-│   ├── ingest, improve, reviews, edits       ← AI-интеграция (Claude CLI/Batch)
+│   ├── clients, deadlines            ← CRM + deadlines
+│   ├── crypto, crypto_coins, crypto_prices   ← portfolio + prices + signals
+│   ├── ingest, improve, reviews, edits       ← AI integration (Claude CLI/Batch)
 │   ├── control, rate_limit, workers, backup, restart, shutdown
 │   └── health, metrics, feed, search, events, ...
-└── services/               35 модулей бизнес-логики
-    ├── worker_pool, claude_runner, ingest, smart_ingest, batch_*  ← движок задач
-    ├── crypto_sources                ← каскадный агрегатор цен
-    ├── backup, retention, timeout, rate_limit_watcher             ← фоновые лупы
+└── services/               35 business-logic modules
+    ├── worker_pool, claude_runner, ingest, smart_ingest, batch_*  ← task engine
+    ├── crypto_sources                ← cascading price aggregator
+    ├── backup, retention, timeout, rate_limit_watcher             ← background loops
     └── github_integration, terminal_launcher, finalize, ...
 
 web/                        React frontend
-├── index.html              стили (Tailwind config + большой design-system CSS)
-├── src/core.jsx            api-клиент, иконки, toast
+├── index.html              styles (Tailwind config + large design-system CSS)
+├── src/core.jsx            api client, icons, toast
 ├── src/components/         chrome (Sidebar/Topbar), atoms, widgets, modals
 └── src/views/              dashboard, project, clients, deadlines, events, settings
 ```
 
-**Ключевые решения:**
+**Key decisions:**
 
-- **Resilient route loader** (`routes/__init__.py`): если один модуль не
-  импортируется - логируем и пропускаем, остальные поднимаются. Опечатка в одном
-  роуте не роняет весь сервер. Статус виден на `GET /health/routes`.
-- **Версионируемые миграции** (`db.py`): базовая схема + список
-  `(version, SQL)`, применяемых ровно один раз, идемпотентно на каждом старте.
-- **Settings как single source of truth**: всё runtime-настраиваемое живёт в
-  таблице `settings`; на первом старте сидится из `HELM_*` env-переменных.
-- **Встроенный пул воркеров**: параллельный прогон задач прямо внутри процесса
-  сервера, с heartbeat и контролем лимитов.
+- **Resilient route loader** (`routes/__init__.py`): if one module fails to import,
+  it's logged and skipped while the rest come up. A typo in one route won't take down
+  the whole server. Status is visible at `GET /health/routes`.
+- **Versioned migrations** (`db.py`): a base schema plus a list of `(version, SQL)`
+  applied exactly once, idempotently, on every startup.
+- **Settings as single source of truth**: everything runtime-configurable lives in a
+  `settings` table; on first boot it's seeded from `HELM_*` env vars.
+- **Built-in worker pool**: tasks run in parallel inside the server process itself,
+  with heartbeats and rate-limit control.
 
 ---
 
-## Запуск на демо-данных
+## Run on demo data
 
-Требуется Python 3.11+.
+Requires Python 3.11+.
 
 ```bash
-# 1. зависимости
+# 1. dependencies
 pip install -r requirements.txt
 
-# 2. (опционально) скопировать пример конфигурации
-cp .env.example .env        # всё опционально; без .env тоже работает
+# 2. (optional) copy the example config
+cp .env.example .env        # all optional; works without .env too
 
-# 3. засеять вымышленные демо-данные (Acme Corp, fake-проекты/платежи)
+# 3. seed fictional demo data (Acme Corp, fake projects/payments)
 python seed_demo.py
 
-# 4. поднять сервер
+# 4. start the server
 python -m helm_core
 # → http://127.0.0.1:7777
 ```
 
-Открой `http://127.0.0.1:7777` - увидишь дашборд с демо-проектами, клиентами и
-дедлайнами. Крипто-портфель в демо пустой (реальные холдинги не показываем).
+Open `http://127.0.0.1:7777` to see the dashboard with demo projects, clients, and
+deadlines. The crypto portfolio is empty in the demo (real holdings are not shown).
 
-API-доки (OpenAPI): `http://127.0.0.1:7777/docs`.
+API docs (OpenAPI): `http://127.0.0.1:7777/docs`.
 
 ---
 
-## Что вырезано в этой публичной копии
+## What's stripped from this public copy
 
-- Все `.env` и любые токены/ключи - только `.env.example` с плейсхолдерами.
-- Реальная БД - заменена на схему + `seed_demo.py` с вымышленными данными.
-- Реальные финансы/зарплаты/имена клиентов - обобщены (Доля A/B, Acme Corp…).
-- Личные крипто-балансы и интеграция с конкретной биржей - убраны (логика и
-  архитектура портфеля сохранены, данные пустые).
-- Персональные модули-ассистенты, чат-боты с личностью, личные пути и контакты -
-  исключены целиком.
+- All `.env` files and any tokens/keys - only `.env.example` with placeholders.
+- The real database - replaced with the schema + `seed_demo.py` of fictional data.
+- Real finances/salaries/client names - generalized (Share A/B, Acme Corp…).
+- Personal crypto balances and a specific exchange integration - removed (portfolio
+  logic and architecture kept, data empty).
+- Personal assistant modules, persona chatbots, private paths and contacts - excluded
+  entirely.
 
-> Демо отражает архитектуру и инженерные решения, не личные данные автора.
+> The demo reflects the architecture and engineering decisions, not the author's
+> personal data.
